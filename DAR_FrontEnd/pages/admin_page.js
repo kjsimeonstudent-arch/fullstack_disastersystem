@@ -1,0 +1,376 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  Picker,
+  ScrollView,
+  Modal,
+  FlatList,
+  ActivityIndicator,
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+const API_BASE = 'http://localhost:8000/api';
+import { adminStyles as styles } from './styles';
+
+export default function AdminPage({ navigation }) {
+  const [disasterType, setDisasterType] = useState('');
+  const [message, setMessage] = useState('');
+  const [severity, setSeverity] = useState('');
+  const [location, setLocation] = useState('');
+  const [otherType, setOtherType] = useState('');
+  const [showOtherInput, setShowOtherInput] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [modalVisible, setModalVisible] = useState(false);
+  const [requestsList, setRequestsList] = useState([]);
+  const [reportsList, setReportsList] = useState([]);
+  const [loadingModal, setLoadingModal] = useState(false);
+
+  const handleSubmit = async () => {
+    const typeToSend = showOtherInput ? otherType : disasterType;
+    const newErrors = {};
+    if (!typeToSend.trim()) newErrors.type = 'Type is required';
+    if (!message.trim()) newErrors.message = 'Message is required';
+    if (!severity) newErrors.severity = 'Severity is required';
+    if (!location.trim()) newErrors.location = 'Location is required';
+    if (Object.keys(newErrors).length) {
+      setErrors(newErrors);
+      Alert.alert('Error', 'Please fill the required fields');
+      return;
+    }
+
+    try {
+      const timestamp = new Date().toLocaleString();
+      const alert = {
+        id: Date.now(),
+        type: typeToSend,
+        message,
+        severity,
+        location,
+        timestamp,
+      };
+
+      // Store alert in AsyncStorage
+      const existingAlerts = await AsyncStorage.getItem('alerts');
+      const alerts = existingAlerts ? JSON.parse(existingAlerts) : [];
+      alerts.push(alert);
+      await AsyncStorage.setItem('alerts', JSON.stringify(alerts));
+
+      Alert.alert('Success', 'Alert Sent Successfully');
+
+      // Reset form
+      setDisasterType('');
+      setMessage('');
+      setSeverity('');
+      setLocation('');
+      setOtherType('');
+      setShowOtherInput(false);
+      setErrors({});
+
+      // Navigate to alert page
+      navigation.navigate('AlertPage');
+    } catch (error) {
+      Alert.alert('Error', 'Failed to send alert');
+    }
+  };
+
+  const updateRequestStatus = async (id, newStatus) => {
+    try {
+      const item = requestsList.find((r) => r.id === id);
+      if (!item) throw new Error('Request not found');
+
+      let serverId = item.serverId || item.server_id || item.remoteId || item.remote_id || null;
+      if (!serverId) {
+        try {
+          const resp = await fetch(`${API_BASE}/requests/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ requestType: item.type, description: item.description, location: item.location, is_sos: item.is_sos || item.isSOS }),
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            serverId = data.request?.id;
+          }
+        } catch (e) {
+          // network/create failed — we'll still update locally
+        }
+      }
+
+      if (serverId) {
+        try {
+          await fetch(`${API_BASE}/requests/${serverId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus }),
+          });
+        } catch (e) {
+          // ignore network errors — still update locally
+        }
+      }
+
+      const updated = requestsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
+      setRequestsList(updated);
+      await AsyncStorage.setItem('requests', JSON.stringify(updated));
+      Alert.alert('Success', 'Request updated');
+    } catch (e) {
+      Alert.alert('Error', 'Failed to update request');
+    }
+  };
+
+  const updateReportStatus = async (id, newStatus) => {
+    try {
+      const item = reportsList.find((r) => r.id === id);
+      if (!item) throw new Error('Report not found');
+
+      let serverId = item.serverId || item.server_id || item.remoteId || item.remote_id || null;
+      if (!serverId) {
+        try {
+          const resp = await fetch(`${API_BASE}/reports/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reportType: item.type, description: item.description, location: item.location }),
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            serverId = data.report?.id;
+          }
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      if (serverId) {
+        try {
+          await fetch(`${API_BASE}/reports/${serverId}/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus }),
+          });
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      const updated = reportsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
+      setReportsList(updated);
+      await AsyncStorage.setItem('reports', JSON.stringify(updated));
+      Alert.alert('Success', 'Report updated');
+    } catch (e) {
+      Alert.alert('Error', 'Failed to update report');
+    }
+  };
+
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem('currentUser');
+    navigation.navigate('LoginPage');
+  };
+
+  const loadReportsRequests = async () => {
+    setLoadingModal(true);
+    try {
+      const storedRequests = await AsyncStorage.getItem('requests');
+      const storedReports = await AsyncStorage.getItem('reports');
+      const requests = storedRequests ? JSON.parse(storedRequests) : [];
+      const reports = storedReports ? JSON.parse(storedReports) : [];
+
+      const parseTime = (t) => {
+        try {
+          return new Date(t);
+        } catch (e) {
+          return new Date();
+        }
+      };
+
+      requests.sort((a, b) => parseTime(b.timestamp) - parseTime(a.timestamp));
+      reports.sort((a, b) => parseTime(b.timestamp) - parseTime(a.timestamp));
+
+      setRequestsList(requests);
+      setReportsList(reports);
+      setModalVisible(true);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to load reports and requests');
+    } finally {
+      setLoadingModal(false);
+    }
+  };
+
+  return (
+    <ScrollView style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Admin Panel - Send Alert</Text>
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+          <Text style={styles.logoutText}>Logout</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.formContainer}>
+        <View style={styles.topControls}>
+          <TouchableOpacity style={styles.viewBtn} onPress={loadReportsRequests}>
+            <Text style={styles.viewBtnText}>Report and Request</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.label}>Type of Disaster *</Text>
+        <View style={styles.pickerContainer}>
+          <Picker
+            selectedValue={disasterType}
+            onValueChange={(itemValue) => {
+              setDisasterType(itemValue);
+              setShowOtherInput(itemValue === 'Other');
+              if (errors.type) { const ne = { ...errors }; delete ne.type; setErrors(ne); }
+            }}
+            style={styles.picker}
+          >
+            <Picker.Item label="Select a type..." value="" />
+            <Picker.Item label="Typhoon" value="Typhoon" />
+            <Picker.Item label="Earthquake" value="Earthquake" />
+            <Picker.Item label="Flood" value="Flood" />
+            <Picker.Item label="Other" value="Other" />
+          </Picker>
+        </View>
+
+        {showOtherInput && (
+          <>
+            <Text style={styles.label}>Specify Other Type *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Enter type..."
+              placeholderTextColor="#999"
+              value={otherType}
+              onChangeText={(text) => { setOtherType(text); if (errors.type) { const ne = { ...errors }; delete ne.type; setErrors(ne); } }}
+            />
+            {errors.type && <Text style={styles.errorText}>{errors.type}</Text>}
+          </>
+        )}
+
+        <Text style={styles.label}>Message *</Text>
+        <TextInput
+          style={[styles.input, styles.messageInput]}
+          placeholder="Enter alert message..."
+          placeholderTextColor="#999"
+          value={message}
+          onChangeText={(text) => { setMessage(text); if (errors.message) { const ne = { ...errors }; delete ne.message; setErrors(ne); } }}
+          multiline
+          numberOfLines={4}
+        />
+        {errors.message && <Text style={styles.errorText}>{errors.message}</Text>}
+
+        <Text style={styles.label}>Severity *</Text>
+        <View style={styles.pickerContainer}>
+          <Picker
+            selectedValue={severity}
+            onValueChange={(itemValue) => setSeverity(itemValue)}
+            style={styles.picker}
+          >
+            <Picker.Item label="Select severity..." value="" />
+            <Picker.Item label="Low" value="Low" />
+            <Picker.Item label="Mild" value="Mild" />
+            <Picker.Item label="High" value="High" />
+            <Picker.Item label="Severe" value="Severe" />
+          </Picker>
+        </View>
+        {errors.severity && <Text style={styles.errorText}>{errors.severity}</Text>}
+
+        <Text style={styles.label}>Location *</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Enter location..."
+          placeholderTextColor="#999"
+          value={location}
+          onChangeText={(text) => { setLocation(text); if (errors.location) { const ne = { ...errors }; delete ne.location; setErrors(ne); } }}
+        />
+        {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
+
+        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
+          <Text style={styles.submitButtonText}>Submit</Text>
+        </TouchableOpacity>
+    
+        <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Reports & Requests</Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalCloseBtn}>
+                  <Text style={styles.modalCloseText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+
+              {loadingModal ? (
+                <ActivityIndicator size="large" color="#333" style={{ marginTop: 30 }} />
+              ) : (
+                <ScrollView style={styles.modalBody}>
+                  <Text style={styles.sectionTitle}>Requests</Text>
+                  {requestsList.length === 0 ? (
+                    <Text style={styles.emptyText}>No requests submitted yet.</Text>
+                  ) : (
+                    <FlatList
+                      data={requestsList}
+                      keyExtractor={(item) => item.id.toString()}
+                      renderItem={({ item }) => (
+                        <View style={styles.itemCard}>
+                          <Text style={styles.itemTitle}>{item.type}</Text>
+                          <Text style={styles.itemMeta}>Location: {item.location}</Text>
+                          <Text style={styles.itemText}>{item.description}</Text>
+                          <Text style={styles.itemMeta}>SOS: {item.is_sos || item.isSOS ? 'Yes' : 'No'}</Text>
+                          <Text style={styles.itemMeta}>Time: {item.timestamp}</Text>
+                          <Text style={[styles.itemMeta, { marginTop: 6 }]}>Status: {item.status || 'pending'}</Text>
+                          <View style={styles.actionRow}>
+                            {(item.status || 'pending') !== 'approved' && (
+                              <TouchableOpacity style={styles.actionBtn} onPress={() => updateRequestStatus(item.id, 'approved')}>
+                                <Text style={styles.actionBtnText}>Approve</Text>
+                              </TouchableOpacity>
+                            )}
+                            {(item.status || 'pending') !== 'rejected' && (
+                              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => updateRequestStatus(item.id, 'rejected')}>
+                                <Text style={styles.actionBtnText}>Reject</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      )}
+                    />
+                  )}
+
+                  <Text style={styles.sectionTitle}>Reports</Text>
+                  {reportsList.length === 0 ? (
+                    <Text style={styles.emptyText}>No reports submitted yet.</Text>
+                  ) : (
+                    <FlatList
+                      data={reportsList}
+                      keyExtractor={(item) => item.id.toString()}
+                      renderItem={({ item }) => (
+                        <View style={styles.itemCard}>
+                          <Text style={styles.itemTitle}>{item.type}</Text>
+                          <Text style={styles.itemMeta}>Location: {item.location}</Text>
+                          <Text style={styles.itemText}>{item.description}</Text>
+                          <Text style={styles.itemMeta}>Status: {item.status || 'submitted'}</Text>
+                          <Text style={styles.itemMeta}>Time: {item.timestamp}</Text>
+                          <View style={styles.actionRow}>
+                            {(item.status || 'submitted') !== 'resolved' && (
+                              <TouchableOpacity style={styles.actionBtn} onPress={() => updateReportStatus(item.id, 'resolved')}>
+                                <Text style={styles.actionBtnText}>Resolve</Text>
+                              </TouchableOpacity>
+                            )}
+                            {(item.status || 'submitted') !== 'pending' && (
+                              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => updateReportStatus(item.id, 'pending')}>
+                                <Text style={styles.actionBtnText}>Set Pending</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      )}
+                    />
+                  )}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
+      </View>
+    </ScrollView>
+  );
+}
+
+// styles imported from pages/styles.js
+
