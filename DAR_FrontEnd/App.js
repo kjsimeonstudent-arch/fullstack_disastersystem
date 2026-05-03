@@ -10,6 +10,7 @@ import MainPage from './pages/main_page';
 import RequestPage from './pages/request_page';
 import AlertPage from './pages/alert_page';
 import ReportPage from './pages/report_page';
+import ViewForm from './pages/view_form';
 
 const Stack = createNativeStackNavigator();
 
@@ -58,6 +59,7 @@ export default function App() {
         <Stack.Screen name="RequestPage" component={RequestPage} />
         <Stack.Screen name="AlertPage" component={AlertPage} />
         <Stack.Screen name="ReportPage" component={ReportPage} />
+        <Stack.Screen name="ViewForm" component={ViewForm} />
       </Stack.Navigator>
       <StatusBar style="auto" />
     </NavigationContainer>

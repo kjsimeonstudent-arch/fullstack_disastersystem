@@ -33,6 +33,14 @@ export default function ReportPage({ navigation }) {
 
     try {
       const timestamp = new Date().toLocaleString();
+      const formId = `REP-${Date.now()}`;
+      const sourcePage = 'report';
+
+      // attach current user name if present
+      const currentUserRaw = await AsyncStorage.getItem('currentUser');
+      const currentUserObj = currentUserRaw ? JSON.parse(currentUserRaw) : null;
+      const submittedBy = currentUserObj?.name || null;
+
       const localReport = {
         id: Date.now(),
         type: reportType,
@@ -40,6 +48,9 @@ export default function ReportPage({ navigation }) {
         location,
         timestamp,
         status: 'submitted',
+        form_id: formId,
+        source_page: sourcePage,
+        submitted_by: submittedBy,
       };
 
       // Try to create on backend
@@ -47,7 +58,7 @@ export default function ReportPage({ navigation }) {
         const resp = await fetch(`${API_BASE}/reports/`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reportType: reportType, description, location }),
+          body: JSON.stringify({ reportType: reportType, description, location, form_id: formId, source_page: sourcePage }),
         });
         if (resp.ok) {
           const data = await resp.json();

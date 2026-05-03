@@ -87,7 +87,7 @@ export default function AdminPage({ navigation }) {
           const resp = await fetch(`${API_BASE}/requests/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ requestType: item.type, description: item.description, location: item.location, is_sos: item.is_sos || item.isSOS }),
+              body: JSON.stringify({ requestType: item.type, description: item.description, location: item.location, is_sos: item.is_sos || item.isSOS, form_id: item.form_id, source_page: item.source_page }),
           });
           if (resp.ok) {
             const data = await resp.json();
@@ -110,9 +110,18 @@ export default function AdminPage({ navigation }) {
         }
       }
 
-      const updated = requestsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
-      setRequestsList(updated);
-      await AsyncStorage.setItem('requests', JSON.stringify(updated));
+      let updated = requestsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
+
+      // If rejected, remove it from the visible list to reflect removal
+      if (newStatus === 'rejected') {
+        const filtered = updated.filter((r) => r.id !== id);
+        setRequestsList(filtered);
+        await AsyncStorage.setItem('requests', JSON.stringify(filtered));
+      } else {
+        setRequestsList(updated);
+        await AsyncStorage.setItem('requests', JSON.stringify(updated));
+      }
+
       Alert.alert('Success', 'Request updated');
     } catch (e) {
       Alert.alert('Error', 'Failed to update request');
@@ -130,7 +139,7 @@ export default function AdminPage({ navigation }) {
           const resp = await fetch(`${API_BASE}/reports/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reportType: item.type, description: item.description, location: item.location }),
+              body: JSON.stringify({ reportType: item.type, description: item.description, location: item.location, form_id: item.form_id, source_page: item.source_page }),
           });
           if (resp.ok) {
             const data = await resp.json();
@@ -153,9 +162,18 @@ export default function AdminPage({ navigation }) {
         }
       }
 
-      const updated = reportsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
-      setReportsList(updated);
-      await AsyncStorage.setItem('reports', JSON.stringify(updated));
+      let updated = reportsList.map((r) => (r.id === id ? { ...r, status: newStatus, serverId: serverId || r.serverId } : r));
+
+      // If rejected, remove it from visible list and persist
+      if (newStatus === 'rejected') {
+        const filtered = updated.filter((r) => r.id !== id);
+        setReportsList(filtered);
+        await AsyncStorage.setItem('reports', JSON.stringify(filtered));
+      } else {
+        setReportsList(updated);
+        await AsyncStorage.setItem('reports', JSON.stringify(updated));
+      }
+
       Alert.alert('Success', 'Report updated');
     } catch (e) {
       Alert.alert('Error', 'Failed to update report');
@@ -347,14 +365,14 @@ export default function AdminPage({ navigation }) {
                           <Text style={styles.itemMeta}>Status: {item.status || 'submitted'}</Text>
                           <Text style={styles.itemMeta}>Time: {item.timestamp}</Text>
                           <View style={styles.actionRow}>
-                            {(item.status || 'submitted') !== 'resolved' && (
-                              <TouchableOpacity style={styles.actionBtn} onPress={() => updateReportStatus(item.id, 'resolved')}>
-                                <Text style={styles.actionBtnText}>Resolve</Text>
+                            {(item.status || '') !== 'approved' && (
+                              <TouchableOpacity style={styles.actionBtn} onPress={() => updateReportStatus(item.id, 'approved')}>
+                                <Text style={styles.actionBtnText}>Approve</Text>
                               </TouchableOpacity>
                             )}
-                            {(item.status || 'submitted') !== 'pending' && (
-                              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => updateReportStatus(item.id, 'pending')}>
-                                <Text style={styles.actionBtnText}>Set Pending</Text>
+                            {(item.status || '') !== 'rejected' && (
+                              <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => updateReportStatus(item.id, 'rejected')}>
+                                <Text style={styles.actionBtnText}>Reject</Text>
                               </TouchableOpacity>
                             )}
                           </View>

@@ -66,6 +66,15 @@ export default function MainPage({ navigation }) {
           <Text style={styles.optionTitle}>Report</Text>
           <Text style={styles.optionDescription}>Submit a report</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.optionCard, styles.viewCard]}
+          onPress={() => navigation.navigate('ViewForm')}
+        >
+          <Text style={styles.optionIcon}>📄</Text>
+          <Text style={styles.optionTitle}>View Form</Text>
+          <Text style={styles.optionDescription}>See your submitted forms</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );

@@ -321,6 +321,9 @@ export const mainStyles = StyleSheet.create({
   reportCard: {
     backgroundColor: '#9B59B6',
   },
+  viewCard: {
+    backgroundColor: '#34495E',
+  },
   optionIcon: {
     fontSize: 40,
     marginBottom: 10,
@@ -336,6 +339,131 @@ export const mainStyles = StyleSheet.create({
     color: '#ECF0F1',
     textAlign: 'center',
   },
+});
+
+// View Form styles
+export const viewStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f0f0f0',
+  },
+  header: {
+    backgroundColor: '#2C3E50',
+    padding: 20,
+    paddingTop: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  backButton: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '600',
+    marginRight: 15,
+  },
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#fff',
+    flex: 1,
+  },
+  section: {
+    padding: 16,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  emptyText: {
+    color: '#777',
+    marginBottom: 12,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#eee',
+  },
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#333',
+    marginBottom: 6,
+  },
+  cardMeta: {
+    fontSize: 13,
+    color: '#777',
+    marginBottom: 4,
+  },
+  cardText: {
+    fontSize: 14,
+    color: '#333',
+    marginBottom: 6,
+  },
+  cardActions: {
+    flexDirection: 'row',
+    marginTop: 8,
+  },
+  actionBtn: {
+    backgroundColor: '#2980B9',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+  },
+  actionText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContainer: {
+    width: '92%',
+    maxHeight: '86%',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    padding: 12,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 6,
+    backgroundColor: '#fff',
+  },
+  messageInput: {
+    textAlignVertical: 'top',
+    paddingTop: 12,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  saveBtn: {
+    backgroundColor: '#27AE60',
+    padding: 12,
+    borderRadius: 8,
+  },
+  saveText: { color: '#fff', fontWeight: '700' },
+  cancelBtn: { backgroundColor: '#ccc', padding: 12, borderRadius: 8 },
+  cancelText: { color: '#333', fontWeight: '700' },
 });
 
 //Alert Page styles

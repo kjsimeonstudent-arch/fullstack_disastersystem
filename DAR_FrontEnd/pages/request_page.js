@@ -40,6 +40,15 @@ export default function RequestPage({ navigation }) {
 
     try {
       const timestamp = new Date().toLocaleString();
+      // generate a form id and annotate the source page
+      const formId = `REQ-${Date.now()}`;
+      const sourcePage = 'request';
+
+      // get current user name if any
+      const currentUserRaw = await AsyncStorage.getItem('currentUser');
+      const currentUserObj = currentUserRaw ? JSON.parse(currentUserRaw) : null;
+      const submittedBy = currentUserObj?.name || null;
+
       // Build local request object
       const localRequest = {
         id: Date.now(),
@@ -49,6 +58,9 @@ export default function RequestPage({ navigation }) {
         is_sos: isSOS,
         timestamp,
         status: 'pending',
+        form_id: formId,
+        source_page: sourcePage,
+        submitted_by: submittedBy,
       };
 
       // Try to create on backend first
@@ -56,7 +68,7 @@ export default function RequestPage({ navigation }) {
         const resp = await fetch(`${API_BASE}/requests/`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requestType: typeToSend, description, location, is_sos: isSOS }),
+          body: JSON.stringify({ requestType: typeToSend, description, location, is_sos: isSOS, form_id: formId, source_page: sourcePage }),
         });
 
         if (resp.ok) {
