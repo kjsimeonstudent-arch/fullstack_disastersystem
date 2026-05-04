@@ -27,6 +27,11 @@ export default function AdminPage({ navigation }) {
   const [requestsList, setRequestsList] = useState([]);
   const [reportsList, setReportsList] = useState([]);
   const [loadingModal, setLoadingModal] = useState(false);
+  const [searchModalVisible, setSearchModalVisible] = useState(false);
+  const [searchUserId, setSearchUserId] = useState('');
+  const [searchEventId, setSearchEventId] = useState('');
+  const [searchMessage, setSearchMessage] = useState('');
+  const [searchResult, setSearchResult] = useState(null);
 
   const handleSubmit = async () => {
     const typeToSend = showOtherInput ? otherType : disasterType;
@@ -214,6 +219,37 @@ export default function AdminPage({ navigation }) {
     }
   };
 
+  const handleSearch = async () => {
+    setSearchMessage('');
+    setSearchResult(null);
+    if (!searchUserId || !searchEventId) {
+      setSearchMessage('Please provide both User ID/Name and Event/Form ID');
+      return;
+    }
+    try {
+      const storedRequests = await AsyncStorage.getItem('requests');
+      const storedReports = await AsyncStorage.getItem('reports');
+      const requests = storedRequests ? JSON.parse(storedRequests) : [];
+      const reports = storedReports ? JSON.parse(storedReports) : [];
+      const all = [...requests, ...reports];
+
+      const found = all.find((item) => {
+        const userVal = String(item.user || item.user_id || item.submitted_by || '').toLowerCase();
+        const formVal = String(item.form_id || item.formId || item.serverId || item.id || '').toLowerCase();
+        return userVal === searchUserId.toLowerCase() && formVal === searchEventId.toLowerCase();
+      });
+
+      if (found) {
+        setSearchMessage('Success');
+        setSearchResult(found);
+      } else {
+        setSearchMessage('Error, there no such ID Found');
+      }
+    } catch (e) {
+      setSearchMessage('Error searching records');
+    }
+  };
+
   return (
     <ScrollView style={styles.container}>
       <View style={styles.header}>
@@ -227,6 +263,9 @@ export default function AdminPage({ navigation }) {
         <View style={styles.topControls}>
           <TouchableOpacity style={styles.viewBtn} onPress={loadReportsRequests}>
             <Text style={styles.viewBtnText}>Report and Request</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.viewBtn, { marginLeft: 8 }]} onPress={() => setSearchModalVisible(true)}>
+            <Text style={styles.viewBtnText}>Search ID</Text>
           </TouchableOpacity>
         </View>
         <Text style={styles.label}>Type of Disaster *</Text>
@@ -328,6 +367,8 @@ export default function AdminPage({ navigation }) {
                       renderItem={({ item }) => (
                         <View style={styles.itemCard}>
                           <Text style={styles.itemTitle}>{item.type}</Text>
+                          <Text style={styles.itemMeta}>User: {item.user || item.submitted_by || item.user_id || 'N/A'}</Text>
+                          <Text style={styles.itemMeta}>Form ID: {item.form_id || item.formId || item.serverId || item.id}</Text>
                           <Text style={styles.itemMeta}>Location: {item.location}</Text>
                           <Text style={styles.itemText}>{item.description}</Text>
                           <Text style={styles.itemMeta}>SOS: {item.is_sos || item.isSOS ? 'Yes' : 'No'}</Text>
@@ -360,6 +401,8 @@ export default function AdminPage({ navigation }) {
                       renderItem={({ item }) => (
                         <View style={styles.itemCard}>
                           <Text style={styles.itemTitle}>{item.type}</Text>
+                          <Text style={styles.itemMeta}>User: {item.user || item.submitted_by || item.user_id || 'N/A'}</Text>
+                          <Text style={styles.itemMeta}>Form ID: {item.form_id || item.formId || item.serverId || item.id}</Text>
                           <Text style={styles.itemMeta}>Location: {item.location}</Text>
                           <Text style={styles.itemText}>{item.description}</Text>
                           <Text style={styles.itemMeta}>Status: {item.status || 'submitted'}</Text>
@@ -382,6 +425,53 @@ export default function AdminPage({ navigation }) {
                   )}
                 </ScrollView>
               )}
+            </View>
+          </View>
+        </Modal>
+        <Modal visible={searchModalVisible} animationType="slide" transparent={true} onRequestClose={() => setSearchModalVisible(false)}>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Search by ID</Text>
+                <TouchableOpacity onPress={() => setSearchModalVisible(false)} style={styles.modalCloseBtn}>
+                  <Text style={styles.modalCloseText}>Close</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.modalBody}>
+                <Text style={styles.label}>User ID / Name</Text>
+                <TextInput style={styles.input} placeholder="Enter user ID or name" value={searchUserId} onChangeText={setSearchUserId} />
+
+                <Text style={styles.label}>Event / Form ID</Text>
+                <TextInput style={styles.input} placeholder="Enter form ID (e.g. REP-..., REQ-...)" value={searchEventId} onChangeText={setSearchEventId} />
+
+                {searchMessage ? (
+                  <Text style={[styles.errorText, searchMessage === 'Success' ? { color: '#27AE60' } : {}]}>{searchMessage}</Text>
+                ) : null}
+
+                {searchResult && (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={styles.sectionTitle}>Result</Text>
+                    <View style={styles.itemCard}>
+                      <Text style={styles.itemTitle}>{searchResult.type}</Text>
+                      <Text style={styles.itemMeta}>User: {searchResult.user || searchResult.submitted_by || searchResult.user_id || 'N/A'}</Text>
+                      <Text style={styles.itemMeta}>Form ID: {searchResult.form_id || searchResult.formId || searchResult.serverId || searchResult.id}</Text>
+                      <Text style={styles.itemMeta}>Location: {searchResult.location}</Text>
+                      <Text style={styles.itemMeta}>Status: {searchResult.status || 'N/A'}</Text>
+                      <Text style={styles.itemMeta}>Time: {searchResult.timestamp}</Text>
+                      <Text style={styles.itemText}>{searchResult.description}</Text>
+                    </View>
+                  </View>
+                )}
+
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.saveBtn} onPress={handleSearch}>
+                    <Text style={styles.saveText}>Search</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => { setSearchModalVisible(false); setSearchUserId(''); setSearchEventId(''); setSearchMessage(''); setSearchResult(null); }}>
+                    <Text style={styles.cancelText}>Close</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             </View>
           </View>
         </Modal>

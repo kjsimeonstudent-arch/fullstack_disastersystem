@@ -667,6 +667,18 @@ export const reportStyles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  timestampContainer: {
+    marginVertical: 15,
+  },
+  timestampValue: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    backgroundColor: '#fff',
+    color: '#333',
+    fontSize: 14,
+  },
 });
 
 //Request Page styles

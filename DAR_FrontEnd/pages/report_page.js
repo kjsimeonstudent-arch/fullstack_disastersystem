@@ -141,6 +141,11 @@ export default function ReportPage({ navigation }) {
         />
         {errors.location && <Text style={styles.errorText}>{errors.location}</Text>}
 
+        <View style={styles.timestampContainer}>
+          <Text style={styles.label}>Submission Time</Text>
+          <Text style={styles.timestampValue}>{new Date().toLocaleString()}</Text>
+        </View>
+
         <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
           <Text style={styles.submitButtonText}>Submit Report</Text>
         </TouchableOpacity>
